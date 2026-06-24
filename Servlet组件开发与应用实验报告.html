@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Servlet组件开发与应用实验报告</title>
+<style>
+body { font-family: '宋体', SimSun, serif; font-size: 14px; line-height: 2; margin: 72px 90px; }
+h1 { font-family: '黑体', SimHei, sans-serif; font-size: 22pt; text-align: center; font-weight: bold; }
+h2 { font-family: '黑体', SimHei, sans-serif; font-size: 16pt; font-weight: bold; margin-top: 24px; }
+h3 { font-family: '黑体', SimHei, sans-serif; font-size: 14pt; font-weight: bold; }
+h4 { font-family: '黑体', SimHei, sans-serif; font-size: 12pt; font-weight: bold; }
+.subtitle { font-family: '宋体', SimSun, serif; font-size: 14pt; text-align: center; }
+.info { font-size: 12pt; }
+p { text-indent: 2em; margin: 6px 0; }
+p.no-indent { text-indent: 0; }
+pre { background: #f5f5f5; padding: 10px; font-size: 11pt; white-space: pre-wrap; word-wrap: break-word; }
+table { border-collapse: collapse; margin: 10px auto; }
+table td, table th { border: 1px solid #333; padding: 6px 12px; }
+ol, ul { margin: 6px 0; }
+</style>
+</head>
+<body>
+
+<h1>Servlet组件开发与应用实验报告</h1>
+<p class="subtitle">——基于JavaBean + Servlet + JSP的MVC模式留言板系统</p>
+<p class="info no-indent" style="text-align:center;">姓名：时迅 &nbsp;&nbsp;&nbsp;&nbsp; 学号：24025005A</p>
+<p class="info no-indent" style="text-align:center;">实验日期：2026年6月24日</p>
+
+<h2>一、实验目的</h2>
+<p>（1）掌握在IntelliJ IDEA平台上开发Web项目的方法与过程。</p>
+<p>（2）掌握在IntelliJ IDEA平台上开发Servlet组件的方法。</p>
+<p>（3）掌握用JavaBean + JSP + Servlet实现MVC模式的基本方法。</p>
+<p>（4）掌握MySQL数据库的基本操作，包括数据库的创建、表的创建与SQL语句的使用。</p>
+<p>（5）实现一个完整的留言板系统，包括用户注册、用户登录、查看留言和添加留言等功能。</p>
+
+<h2>二、实验原理</h2>
+
+<h3>2.1 MVC设计模式</h3>
+<p>MVC（Model-View-Controller）是一种经典的软件架构模式，将应用程序分为三个核心组件：</p>
+<p>（1）<b>Model（模型）</b>：负责业务逻辑和数据处理。在本实验中，model包中的User类和Liuyan类作为JavaBean，分别对应数据库中的userTable和lyTable表，用于封装数据对象。db包中的DB类负责数据库连接和各种数据操作，实现业务逻辑。</p>
+<p>（2）<b>View（视图）</b>：负责用户界面展示。在本实验中，由JSP页面（register.jsp、login.jsp、main.jsp、liuyan.jsp、success.jsp）担任视图层，负责向用户展示注册表单、登录表单、留言列表、留言填写表单和操作结果。</p>
+<p>（3）<b>Controller（控制器）</b>：负责接收用户请求并协调Model和View。在本实验中，由Servlet类（RegisterServlet、MainServlet、AddServlet）担任控制器，接收HTTP请求，调用Model层处理业务逻辑，并根据结果转发或重定向到相应的视图页面。</p>
+
+<h3>2.2 Servlet技术</h3>
+<p>Servlet是运行在Web服务器上的Java程序，用于处理客户端请求并生成响应。本实验使用的是Jakarta Servlet 6.0.0（对应Tomcat 10及以上版本），使用web.xml配置Servlet映射。Servlet通过doGet()和doPost()方法分别处理GET和POST请求。与旧版javax.servlet不同，Tomcat 10使用了jakarta.servlet命名空间，这是Java EE向Jakarta EE迁移的重要变化。</p>
+
+<h3>2.3 系统架构与数据库设计</h3>
+<p>留言板系统数据库包含两张表：</p>
+<ul>
+<li><b>userTable表</b>：字段包括id（主键，int(11)自动增长）、username（varchar(20)）、password（varchar(20)），用于存储注册用户信息。</li>
+<li><b>lyTable表</b>：字段包括id（主键，int(11)自动增长）、userId（int(11)，外键引用userTable的id）、date（datetime，留言时间）、title（varchar(20)，留言标题）、content（varchar(500)，留言内容），用于存储留言信息。</li>
+</ul>
+<p>系统采用三层架构：表现层（JSP）→ 控制层（Servlet）→ 数据访问层（DB.java）→ 数据库（MySQL 8.0）。</p>
+
+<h2>三、实验过程</h2>
+
+<h3>步骤1：准备数据库（使用MySQL 8.0）</h3>
+<p>在MySQL中创建liuyan数据库及两张数据表，执行以下SQL语句：</p>
+<pre>create database liuyan;
+use liuyan;
+Create table userTable (
+  id int(11) primary key auto_increment,
+  Username varchar(20),
+  Password varchar(20)
+);
+Create table lyTable (
+  id int(11) primary key auto_increment,
+  userId int(11) references userTable(id),
+  date datetime,
+  title varchar(20),
+  content varchar(500)
+);</pre>
+
+<h3>步骤2：新建Maven Web项目</h3>
+<p>在IntelliJ IDEA中，从archetype创建Maven管理的Web应用项目liuyan。在src/main下创建java源文件夹并标记为Sources Root。项目的完整目录结构如下：</p>
+<pre>liuyan/
+├── pom.xml                          -- Maven项目配置
+├── src/main/java/
+│   ├── db/
+│   │   └── DB.java                  -- 数据库操作类
+│   ├── model/
+│   │   ├── User.java                -- 用户JavaBean
+│   │   └── Liuyan.java              -- 留言JavaBean
+│   └── servlet/
+│       ├── MainServlet.java         -- 主控制器（登录+加载留言）
+│       ├── AddServlet.java          -- 添加留言控制器
+│       └── RegisterServlet.java     -- 注册控制器
+└── src/main/webapp/
+    ├── WEB-INF/
+    │   └── web.xml                  -- Servlet配置描述符
+    ├── register.jsp                 -- 用户注册页面
+    ├── login.jsp                    -- 用户登录页面
+    ├── main.jsp                     -- 留言列表主页面
+    ├── liuyan.jsp                   -- 添加留言页面
+    └── success.jsp                  -- 留言成功提示页面</pre>
+
+<h3>步骤3：配置pom.xml引入依赖</h3>
+<p>在pom.xml的&lt;dependencies&gt;中添加两个依赖包：</p>
+<ul>
+<li>Jakarta Servlet API 6.0.0（scope=provided，由Tomcat服务器提供）</li>
+<li>MySQL Connector Java 8.0.33（MySQL数据库JDBC驱动）</li>
+</ul>
+
+<h3>步骤4：编写Model层（JavaBean）</h3>
+<p>创建<a href="src/main/java/model/User.java">model/User.java</a>：对应userTable表，包含id、username、password三个私有属性及其getter/setter方法，实现java.io.Serializable接口。</p>
+<p>创建<a href="src/main/java/model/Liuyan.java">model/Liuyan.java</a>：对应lyTable表，包含id、userId、date、title、content五个私有属性及其getter/setter方法，实现java.io.Serializable接口。其中date字段使用java.sql.Date类型与数据库datetime类型对应。</p>
+
+<h3>步骤5：编写数据访问层（DB.java）</h3>
+<p>创建<a href="src/main/java/db/DB.java">db/DB.java</a>类，负责数据库连接和所有数据操作。主要包括以下方法：</p>
+<ul>
+<li><b>构造函数DB()</b>：使用Class.forName("com.mysql.cj.jdbc.Driver")加载MySQL驱动，通过DriverManager.getConnection()建立数据库连接。连接URL为jdbc:mysql://localhost:3306/liuyan，用户root，密码123456。</li>
+<li><b>checkUser(String username, String password)</b>：使用PreparedStatement执行参数化查询"select * from userTable where username=? and password=?"，验证用户名密码，返回User对象或null。</li>
+<li><b>findLyInfo()</b>：查询lyTable中所有留言记录（按date降序排列），封装为ArrayList&lt;Liuyan&gt;返回。</li>
+<li><b>getUserName(int id)</b>：根据用户ID查询username字段并返回。</li>
+<li><b>addInfo(Liuyan ly)</b>：执行insert语句将留言对象插入lyTable表。</li>
+<li><b>insertUser(String username, String pwd)</b>：执行insert语句将新用户插入userTable表。</li>
+</ul>
+
+<h3>步骤6：编写Servlet控制器</h3>
+<p>创建三个Servlet类，每个都继承HttpServlet并重写doGet和doPost方法：</p>
+<p><b>（1）RegisterServlet</b>：处理用户注册请求（URL: /registerServlet）。在doGet方法中获取request中的username和pwd参数，调用DB.insertUser()插入数据库，成功后response.sendRedirect("login.jsp")重定向到登录页面。</p>
+<p><b>（2）MainServlet</b>：处理用户登录和主页面加载（URL: /mainServlet）。首先从HttpSession获取已登录用户（session.getAttribute("user")），若不存在则调用DB.checkUser()进行数据库验证。验证通过后调用DB.findLyInfo()加载全部留言列表并存入session（setAttribute("al", al)），重定向到main.jsp。</p>
+<p><b>（3）AddServlet</b>：处理添加留言请求（URL: /addServlet）。从session获取当前User对象，封装新的Liuyan对象（包含userId、当前系统时间作为date、title、content），调用DB.addInfo()保存到数据库，成功后重定向到success.jsp。</p>
+
+<h3>步骤7：编写JSP视图页面</h3>
+<p>创建五个JSP页面作为视图层：</p>
+<ul>
+<li><b>register.jsp</b>：用户注册页面，包含用户名输入框（name="username"）和密码输入框（name="pwd"），form的action="registerServlet"，method="post"。还有"注册"和"重置"两个按钮。</li>
+<li><b>login.jsp</b>：用户登录页面，包含用户名输入框（name="username"）和密码输入框（name="password"），form的action="mainServlet"，method="post"。底部有注册超链接指向register.jsp。</li>
+<li><b>main.jsp</b>：留言板主页面，从session中获取ArrayList al，使用Iterator遍历，以HTML表格展示所有留言（留言人姓名、留言时间、留言标题、留言内容）。底部有"留言"按钮，form的action="liuyan.jsp"。</li>
+<li><b>liuyan.jsp</b>：添加留言页面，包含留言标题输入框（name="title"）和留言内容文本域（name="content"，rows="5" cols="35"），form的action="addServlet"，method="post"。</li>
+<li><b>success.jsp</b>：留言成功提示页面，显示"留言成功"，提供返回主界面的超链接（href="mainServlet"）。</li>
+</ul>
+<p>所有JSP页面统一设置pageEncoding="gb2312"，页面背景色bgcolor="#E3E3E3"。</p>
+
+<h3>步骤8：配置web.xml</h3>
+<p>在web.xml中使用Jakarta EE 10的XSD schema声明（version="6.0"），配置三个Servlet的&lt;servlet&gt;和&lt;servlet-mapping&gt;映射：</p>
+<ul>
+<li>/mainServlet → servlet.MainServlet</li>
+<li>/addServlet → servlet.AddServlet</li>
+<li>/registerServlet → servlet.RegisterServlet</li>
+</ul>
+<p>设置metadata-complete="false"以支持注解与XML混合配置模式。设置login.jsp为欢迎页面（welcome-file）。</p>
+
+<h3>步骤9：配置Tomcat并部署运行</h3>
+<p>在IDEA中配置Tomcat 10服务器，设置JRE为JDK 17，端口号为8080。将liuyan项目部署到Tomcat的Deployment中。启动Tomcat服务器后，在浏览器地址栏输入 http://localhost:8080/liuyan/ 即可访问留言板系统。</p>
+
+<h2>四、实验结果（系统界面展示）</h2>
+
+<h3>4.1 用户注册界面</h3>
+<p>访问register.jsp页面，用户输入用户名和密码后点击"注册"按钮，系统调用RegisterServlet将用户信息插入数据库userTable表，注册成功后自动重定向到登录页面。界面包含"注册"和"重置"两个操作按钮。</p>
+
+<h3>4.2 用户登录界面</h3>
+<p>login.jsp为系统默认首页（welcome-file），用户输入已注册的用户名和密码后点击"登录"按钮，系统调用MainServlet进行数据库验证。验证通过则进入留言板主页面main.jsp；验证失败则留在登录页面。页面底部提供注册超链接。</p>
+
+<h3>4.3 留言板主界面</h3>
+<p>登录成功后进入main.jsp，页面以HTML表格形式展示数据库中所有留言信息，包括：留言人姓名（通过DB.getUserName()关联查询）、留言时间、留言标题、留言内容。表格下方提供"留言"按钮用于跳转到添加留言页面。</p>
+
+<h3>4.4 添加留言界面</h3>
+<p>点击"留言"按钮进入liuyan.jsp，填写留言标题和留言内容后点击"提交"按钮。系统调用AddServlet自动记录当前登录用户的ID和当前系统时间，将留言数据插入lyTable表。</p>
+
+<h3>4.5 留言成功界面</h3>
+<p>留言提交成功后显示success.jsp，页面显示"留言成功"提示文字，并提供"这里"超链接（href="mainServlet"）。点击后再次访问MainServlet（此时用户信息已存在于session中，无需重新登录），重新加载留言列表并跳转到main.jsp，此时新增留言已显示在列表中。</p>
+
+<h3>4.6 系统运行流程图</h3>
+<pre>┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+│ 用户注册  │ → │ 用户登录  │ → │ 留言列表  │ → │ 添加留言  │ → │ 留言成功  │
+│register  │   │ login   │   │ main    │   │ liuyan  │   │ success │
+│   .jsp   │   │  .jsp   │   │  .jsp   │   │  .jsp   │   │  .jsp   │
+└──────────┘    └──────────┘    └──────────┘    └──────────┘    └────┬─────┘
+     │               │               │               │              │
+     ▼               ▼               ▲               ▼              │
+RegisterServlet  MainServlet ←───────────── AddServlet              │
+     │               │               │          │                   │
+     ▼               ▼               │          ▼                   │
+  DB.insert     DB.checkUser    DB.findLyInfo  DB.addInfo           │
+   User()        ()              ()            ()                   │
+                     │                                    └── mainServlet ──┘
+                     ▼                                       (返回主界面)
+                  userTable / lyTable (MySQL 8.0)</pre>
+
+<h2>五、实验过程中遇到的问题及解决方法</h2>
+
+<h3>问题1：Tomcat版本与Servlet API版本不匹配</h3>
+<p><b>现象：</b>使用Tomcat 10运行项目时，启动报错并显示"jakarta.servlet.ServletException: 实例化Servlet类异常"，项目无法正常访问Servlet。</p>
+<p><b>原因分析：</b>Tomcat 10及以上版本进行了重大变更，将Servlet API从传统的javax命名空间迁移到了jakarta命名空间。这是Java EE（Oracle）向Jakarta EE（Eclipse基金会）移交后的核心品牌变更。如果项目中仍然使用javax.servlet-api依赖，则与Tomcat 10完全不兼容。</p>
+<p><b>解决方法：</b></p>
+<p>（1）将pom.xml中的Servlet依赖从<code>javax.servlet:javax.servlet-api:3.1.0</code>更换为<code>jakarta.servlet:jakarta.servlet-api:6.0.0</code>，scope设为provided；</p>
+<p>（2）将所有Java源文件中的import语句从<code>javax.servlet.*</code>和<code>javax.servlet.http.*</code>改为<code>jakarta.servlet.*</code>和<code>jakarta.servlet.http.*</code>。</p>
+
+<h3>问题2：MySQL JDBC驱动类名变更</h3>
+<p><b>现象：</b>启动项目尝试进行登录操作时，控制台抛出ClassNotFoundException异常，提示无法找到com.mysql.jdbc.Driver类。</p>
+<p><b>原因分析：</b>MySQL 8.0版本对JDBC驱动包进行了架构重构，驱动类名从旧版的<code>com.mysql.jdbc.Driver</code>变更为<code>com.mysql.cj.jdbc.Driver</code>（cj代表"Connector/J"的新实现路径）。实验指导书中的示例代码沿用了旧版类名，在MySQL 8.0环境下会报错。</p>
+<p><b>解决方法：</b>在DB.java的构造函数中，将<code>Class.forName("com.mysql.jdbc.Driver")</code>改为<code>Class.forName("com.mysql.cj.jdbc.Driver")</code>。同时将连接URL中的serverTimezone参数从UTC改为Asia/Shanghai，以确保时间与本地时区一致。</p>
+
+<h3>问题3：web.xml配置文件格式兼容性</h3>
+<p><b>现象：</b>实验指导书中的web.xml使用Servlet 2.3/2.4的DTD声明格式（&lt;!DOCTYPE web-app PUBLIC "-//Sun Microsystems, Inc.//DTD Web Application 2.3//EN"...>），该格式在Tomcat 10上部署时可能导致Servlet配置无法被正确识别。</p>
+<p><b>原因分析：</b>Servlet 2.3的DTD声明是旧版Java EE标准，Tomcat 10基于Jakarta EE 10实现，需要使用新版的XML Schema Definition（XSD）格式声明。旧版DTD中定义的配置元素与新版不完全兼容。</p>
+<p><b>解决方法：</b>将web.xml的声明更新为Jakarta EE 10对应的XSD格式：使用version="6.0"，引入xmlns="https://jakarta.ee/xml/ns/jakartaee"命名空间，设置metadata-complete="false"以支持注解与XML混合配置模式。</p>
+
+<h3>问题4：中文字符编码处理</h3>
+<p><b>现象：</b>JSP页面上的中文文本显示为乱码，或者通过表单提交的中文内容在数据库中存储为问号（?）或不可读字符。</p>
+<p><b>原因分析：</b>JSP页面和Servlet默认使用ISO-8859-1（Latin-1）编码，该编码不支持中文字符。从浏览器到服务器再到数据库，如果编码设置不一致，就会导致中文乱码。涉及的环节包括：JSP页面编码、HTTP请求编码、HTTP响应编码、数据库连接编码。</p>
+<p><b>解决方法：</b></p>
+<p>（1）所有JSP页面统一设置<code>pageEncoding="gb2312"</code>；</p>
+<p>（2）在每个Servlet的doGet/doPost方法开头添加<code>request.setCharacterEncoding("gb2312")</code>确保正确解析表单中文数据；</p>
+<p>（3）添加<code>response.setContentType("text/html; charset=GB2312")</code>确保浏览器正确渲染中文响应；</p>
+<p>（4）数据库连接URL中添加<code>characterEncoding=UTF-8</code>参数：<code>jdbc:mysql://localhost:3306/liuyan?characterEncoding=UTF-8&serverTimezone=Asia/Shanghai</code>。</p>
+
+<h3>问题5：Session用户状态维护</h3>
+<p><b>现象：</b>用户从success.jsp点击"这里"返回主界面链接时（href="mainServlet"），MainServlet被再次访问。如果处理不当，可能要求用户重新输入用户名密码，导致用户体验不佳或功能异常。</p>
+<p><b>原因分析：</b>MainServlet的设计初衷是处理登录请求（需要username和password参数）。但从其他页面返回时，用户已经登录，这些参数不会再次传递。需要区分"首次登录验证"和"已登录用户再次访问"两种场景。</p>
+<p><b>解决方法：</b>在MainServlet的doGet方法中加入session判断逻辑：先执行<code>User user = (User) session.getAttribute("user")</code>检查session中是否已有登录用户。若user不为null，说明用户已通过认证，直接加载留言列表并跳转到main.jsp；若user为null，才使用request中的username和password参数调用DB.checkUser()进行数据库验证。这样既保证了安全性，又避免了重复登录的困扰。</p>
+
+<h2>六、实验总结</h2>
+<p>通过本次实验，我成功实现了一个基于JavaBean + Servlet + JSP的MVC模式留言板系统。该系统实现了用户注册、用户登录、查看留言列表和添加留言四个核心功能，完整地体现了MVC设计模式中模型（Model）、视图（View）、控制器（Controller）三者的分工与协作关系。</p>
+
+<p>在技术层面，我深入理解并掌握了以下知识点：</p>
+<p>（1）<b>Servlet作为控制器的核心作用</b>：Servlet负责接收HTTP请求（doGet/doPost），通过request.getParameter()获取表单数据，调用业务逻辑层处理数据，根据处理结果通过response.sendRedirect()实现页面重定向。Servlet是MVC模式中连接视图和模型的桥梁。本实验创建的三个Servlet类分别对应注册、登录和添加留言三个业务操作。</p>
+<p>（2）<b>JSP作为视图层的实现方式</b>：JSP页面通过HTML标签构建用户界面，通过JSP脚本元素（&lt;% %&gt;脚本段、&lt;%= %&gt;表达式）动态展示服务端数据。通过session隐式对象在不同页面间传递用户认证信息。JSP本质上是运行在服务器端的Servlet，最终会被编译为Servlet类。</p>
+<p>（3）<b>JavaBean作为模型的封装方式</b>：使用JavaBean类（实现Serializable接口）封装数据表记录，通过getter/setter方法访问私有属性，实现数据的面向对象操作。这种设计使代码结构清晰、职责分离明确、便于维护和扩展。</p>
+<p>（4）<b>JDBC数据库操作技术</b>：掌握了MySQL数据库的连接建立、PreparedStatement预编译SQL语句的使用（相比Statement能有效防止SQL注入攻击）、ResultSet结果集的遍历处理，以及INSERT、SELECT、WHERE参数化查询等基本SQL操作。</p>
+<p>（5）<b>Session会话跟踪机制</b>：由于HTTP协议是无状态的，需要通过HttpSession对象在多个请求之间保持用户登录状态。通过request.getSession()获取会话对象，使用session.setAttribute()/getAttribute()存取会话数据，实现了用户认证信息在注册、登录、留言、返回等操作中的跨页面传递。</p>
+<p>（6）<b>Jakarta EE与Java EE的迁移</b>：认识到从javax到jakarta命名空间的重大变更及其对项目配置的影响，理解向后兼容性和版本匹配在Java Web开发中的重要性。</p>
+
+<p>本次实验系统还存在一些可以进一步完善的地方：</p>
+<ul>
+<li><b>安全性方面</b>：可以增加输入验证和过滤防止XSS攻击，密码应采用MD5/SHA-256等哈希算法加密存储而非明文存储，登录失败应添加次数限制；</li>
+<li><b>功能方面</b>：可增加留言的编辑和删除功能、留言回复功能、用户个人信息管理、分页显示留言列表、按时间或用户筛选留言等；</li>
+<li><b>性能方面</b>：可使用数据库连接池（如Druid、HikariCP）替代每次操作新建数据库连接的方式，减少连接创建和销毁的开销；</li>
+<li><b>界面方面</b>：可使用CSS样式表和前端框架（如Bootstrap）美化用户界面，使用AJAX实现无刷新提交留言，提升用户体验。</li>
+</ul>
+
+<p>通过本次实验，我不仅掌握了Servlet + JSP + JavaBean的经典MVC开发模式，也对Java Web应用的整体架构、请求处理流程、数据库交互方式有了更加系统和深刻的理解。这些基础知识和实践能力为后续学习Spring MVC、Spring Boot等主流Java Web框架打下了坚实的基础。</p>
+
+<p style="text-align:center; margin-top:40px;">—— 实验报告完 ——</p>
+
+</body>
+</html>

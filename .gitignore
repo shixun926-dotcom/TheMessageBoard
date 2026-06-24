@@ -1,0 +1,26 @@
+# Maven
+target/
+*.jar
+!target/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary
+/tmp/
+*.log
+/tmp_docx/
+/report_src/
+*.ps1.tmp
+
+# Build scripts (temp)
+/create_report.ps1
+/build_report.ps1
+/dependency-reduced-pom.xml
